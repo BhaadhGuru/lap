@@ -13,3 +13,8 @@ set_db_version.py
 set_version.py
 publish_release.sh
 release-downloads.sh
+onnxruntime_import/
+src-tauri/resources/models/*
+!src-tauri/resources/models/.gitkeep
+src-tauri/resources/ffmpeg/*
+!src-tauri/resources/ffmpeg/.gitkeep

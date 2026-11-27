@@ -20,6 +20,8 @@ pub struct RenameOptions {
     pub name: String,
     pub start: u32,
     pub digits: usize,
+    #[serde(default)]
+    pub include_auto_tag: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -81,6 +83,35 @@ fn numbered_name(old_name: &str, options: &RenameOptions, index: usize) -> Resul
         .ok_or("Sequence number overflow")?;
     let stem = format!("{}_{number:0width$}", options.name, width = options.digits);
     let extension = Path::new(old_name)
+        .extension()
+        .and_then(|value| value.to_str());
+    let name = match extension {
+        Some(ext) => format!("{stem}.{ext}"),
+        None => stem,
+    };
+    validate_name(&name)?;
+    Ok(name)
+}
+
+pub fn auto_tag_name(file: &AFile, conn_opt: Option<&rusqlite::Connection>) -> Result<String, String> {
+    let ts = file.taken_date.or(file.modified_at).unwrap_or(0);
+    let secs = if ts > 100_000_000_000 { ts / 1000 } else { ts };
+    let time_str = chrono::DateTime::from_timestamp(secs, 0)
+        .map(|dt| dt.format("%Y%m%d_%H%M%S").to_string())
+        .unwrap_or_else(|| "00000000_000000".to_string());
+
+    let top_tag = if let (Some(id), Some(conn)) = (file.id, conn_opt) {
+        crate::t_classify::get_top_auto_tag_for_file(conn, id).unwrap_or(None)
+    } else {
+        None
+    };
+
+    let stem = match top_tag {
+        Some(ref tag) if !tag.is_empty() && tag != "other" => format!("{}_{}", time_str, tag),
+        _ => time_str,
+    };
+
+    let extension = Path::new(&file.name)
         .extension()
         .and_then(|value| value.to_str());
     let name = match extension {
@@ -177,6 +208,11 @@ fn plan_files(
     let mut moves = Vec::new();
     let mut parents = HashMap::new();
     let mut xmp_cache = crate::metadata::files::Cache::default();
+    let conn = if options.include_auto_tag {
+        crate::t_sqlite::open_conn().ok()
+    } else {
+        None
+    };
     for (index, id) in roots.iter().enumerate() {
         let file = &files[*id];
         let old_path = file
@@ -184,7 +220,11 @@ fn plan_files(
             .as_deref()
             .ok_or("File path is unavailable")?;
         let old = normalized_path(Path::new(old_path), &mut parents)?;
-        let new_name = numbered_name(&file.name, options, index)?;
+        let new_name = if options.include_auto_tag {
+            auto_tag_name(file, conn.as_ref().map(|v| &**v))?
+        } else {
+            numbered_name(&file.name, options, index)?
+        };
         let new = old.with_file_name(&new_name);
         let sidecars = sidecar_plan(**id, old_path, &new_name)?;
         preview.items.push(RenameItem {
@@ -446,6 +486,7 @@ mod tests {
             name: "Holiday".into(),
             start: 7,
             digits: 3,
+            include_auto_tag: false,
         };
         assert_eq!(
             numbered_name("IMG.JPG", &options, 0).unwrap(),
@@ -550,6 +591,7 @@ mod tests {
             name: "Trip".into(),
             start: 7,
             digits: 3,
+            include_auto_tag: false,
         };
         let mut sidecar_cache = ImportAaeCache::default();
         let (preview, moves) = plan_files(&[3, 4, 1, 2], &options, &files, |id, path, name| {
@@ -628,5 +670,21 @@ mod tests {
         fs::create_dir(f.0.join("folder.jpg")).unwrap();
         assert!(!check_plan(&[f.entry("folder.jpg", "new.jpg")]).is_empty());
         assert!(!check_plan(&[f.entry("missing.jpg", "new.jpg")]).is_empty());
+    }
+
+    #[test]
+    fn batch_rename_with_auto_tag_formatting() {
+        let file: AFile = serde_json::from_value(serde_json::json!({
+            "id": 101,
+            "name": "sample_video.mp4",
+            "folder_id": 1,
+            "size": 100,
+            "taken_date": 1731064028, // 2024-11-08 11:07:08 UTC
+        }))
+        .unwrap();
+
+        // Without DB / without auto-tag -> formatted as YYYYMMDD_HHMMSS.ext
+        let name_no_tag = auto_tag_name(&file, None).unwrap();
+        assert_eq!(name_no_tag, "20241108_110708.mp4");
     }
 }

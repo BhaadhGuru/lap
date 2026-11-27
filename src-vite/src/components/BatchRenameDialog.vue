@@ -5,18 +5,24 @@
         <div class="grid grid-cols-[minmax(0,1fr)_7rem_7rem] gap-2">
           <label class="min-w-0 space-y-1">
             <span class="block text-[10px] uppercase tracking-widest font-bold text-base-content/30">{{ $t('msgbox.batch_rename.name') }}</span>
-            <input ref="nameInput" v-model="name" :disabled="saving" :placeholder="$t('msgbox.batch_rename.placeholder')" class="input input-sm text-xs w-full" />
+            <input ref="nameInput" v-model="name" :disabled="saving || includeAutoTag" :placeholder="$t('msgbox.batch_rename.placeholder')" class="input input-sm text-xs w-full" />
           </label>
           <label class="min-w-0 space-y-1">
             <span class="block text-[10px] uppercase tracking-widest font-bold text-base-content/30">{{ $t('msgbox.batch_rename.start') }}</span>
-            <input v-model.number="start" :disabled="saving" type="number" min="1" max="4294967295" step="1" class="input input-sm text-xs w-full" />
+            <input v-model.number="start" :disabled="saving || includeAutoTag" type="number" min="1" max="4294967295" step="1" class="input input-sm text-xs w-full" />
           </label>
           <label class="min-w-0 space-y-1">
             <span class="block text-[10px] uppercase tracking-widest font-bold text-base-content/30">{{ $t('msgbox.batch_rename.digits') }}</span>
-            <select v-model.number="digits" :disabled="saving" class="select select-sm text-xs w-full">
+            <select v-model.number="digits" :disabled="saving || includeAutoTag" class="select select-sm text-xs w-full">
               <option :value="0">{{ $t('msgbox.batch_rename.no_padding') }}</option>
               <option v-for="n in 6" :key="n" :value="n">{{ n }}</option>
             </select>
+          </label>
+        </div>
+        <div class="mt-2 pt-2 border-t border-base-content/10 flex items-center justify-between">
+          <label class="label cursor-pointer gap-2 py-0">
+            <input type="checkbox" v-model="includeAutoTag" :disabled="saving" class="checkbox checkbox-xs" />
+            <span class="text-xs text-base-content/70">Use date + top auto-tag (YYYYMMDD_HHMMSS_tag)</span>
           </label>
         </div>
       </section>
@@ -70,10 +76,16 @@ const pending = ref(false);
 const saving = ref(false);
 const preview = ref<any>(null);
 const error = ref('');
+const includeAutoTag = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let generation = 0;
 let disposed = false;
-const options = computed(() => ({ name: name.value, start: start.value, digits: digits.value }));
+const options = computed(() => ({
+  name: name.value,
+  start: start.value,
+  digits: digits.value,
+  includeAutoTag: includeAutoTag.value,
+}));
 const ids = props.files.map(file => Number(file.id));
 const visibleItems = computed(() => (preview.value?.items || []).slice(0, 100));
 const canSubmit = computed(() => !pending.value && !saving.value && !error.value && preview.value?.items.length > 0);
@@ -84,7 +96,7 @@ function refreshPreview(delay = 0) {
   error.value = '';
   pending.value = true;
   const load = async () => {
-    if (!name.value.trim() || !Number.isInteger(start.value) || start.value < 1 || start.value > 4294967295) {
+    if (!includeAutoTag.value && (!name.value.trim() || !Number.isInteger(start.value) || start.value < 1 || start.value > 4294967295)) {
       if (request === generation) { error.value = t('msgbox.batch_rename.invalid'); pending.value = false; }
       return;
     }

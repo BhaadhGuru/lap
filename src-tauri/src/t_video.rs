@@ -534,7 +534,9 @@ pub async fn get_video_thumbnail(
     seek_percent: Option<u8>,
 ) -> Result<Option<Vec<u8>>, String> {
     let probe = probe_json_async(file_path).await.ok();
-    let stream_map = if crate::t_image::is_heic_path(file_path) {
+    let stream_map = if crate::t_image::is_heic_path(file_path)
+        || crate::t_image::has_heif_signature(file_path)
+    {
         heif_primary_image(probe.as_ref().ok_or("Cannot probe HEIF primary image")?)?.0
     } else {
         "0:v:0".to_string()

@@ -4078,6 +4078,46 @@ pub async fn dedup_delete(
 }
 
 // ----------------------------------------------------------------------------
+// Classify Commands
+// ----------------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn start_classify_library(
+    app_handle: AppHandle,
+    state: State<'_, crate::t_classify::ClassifyState>,
+    library_id: String,
+    album_id: Option<i64>,
+) -> Result<(), String> {
+    crate::t_classify::start_classify_job(app_handle, state, library_id, album_id)
+}
+
+#[tauri::command]
+pub fn cancel_classify(
+    state: State<'_, crate::t_classify::ClassifyState>,
+) -> Result<(), String> {
+    crate::t_classify::cancel_classify_job(state);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_classify_status(
+    library_id: String,
+    state: State<'_, crate::t_classify::ClassifyState>,
+) -> Result<crate::t_classify::ClassifyStatus, String> {
+    crate::t_classify::get_status(&library_id, state)
+}
+
+#[tauri::command]
+pub async fn reclassify_files(
+    app_handle: AppHandle,
+    state: State<'_, crate::t_classify::ClassifyState>,
+    library_id: String,
+    file_ids: Vec<i64>,
+) -> Result<(), String> {
+    crate::t_classify::reclassify_files_job(app_handle, state, library_id, file_ids)
+}
+
+// ----------------------------------------------------------------------------
 // Backup / Restore Commands
 // ----------------------------------------------------------------------------
 

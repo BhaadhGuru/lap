@@ -2257,6 +2257,19 @@ pub fn start_folder_mtime_sync(app_handle: tauri::AppHandle) {
                     schedule_synced_file_processing(app_handle.clone(), task);
                 }
                 if result.dirty_folder_count > 0 || result.new_folder_count > 0 {
+                    if let Ok(conn) = crate::t_sqlite::open_conn() {
+                        if let Ok(albums) = Album::get_all_albums() {
+                            for alb in albums {
+                                if let Some(aid) = alb.id {
+                                    let _ = crate::t_classify::import_classify_csv_for_album(
+                                        &conn,
+                                        aid,
+                                        &alb.path,
+                                    );
+                                }
+                            }
+                        }
+                    }
                     let _ = app_handle.emit("library-folder-sync-finished", &result);
                     let _ = app_handle.emit("library-total-refreshed", ());
                 }
@@ -4500,6 +4513,11 @@ pub async fn index_album_worker(
     // so frontend refresh gets the latest cover_file_id immediately.
     if scan_complete {
         let _ = Album::auto_set_cover(album_id);
+        crate::t_classify::sync_album_classification_on_scan(
+            app_handle.clone(),
+            album_id,
+            album.path.clone(),
+        );
     }
 
     // Summary log

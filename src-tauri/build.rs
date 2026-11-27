@@ -184,7 +184,7 @@ fn build_libheif() {
     println!("cargo:rustc-link-lib=static={}", libde265.lib_name);
     match target_os.as_str() {
         "macos" => println!("cargo:rustc-link-lib=c++"),
-        "windows" => {}
+        "windows" => println!("cargo:rustc-link-lib=msvcprt"),
         // Some libheif builds depend on the C++ runtime.
         _ => println!("cargo:rustc-link-lib=stdc++"),
     }
@@ -360,6 +360,7 @@ fn build_libraw() {
 
     if is_windows {
         println!("cargo:rustc-link-lib=ws2_32");
+        println!("cargo:rustc-link-lib=msvcprt");
     } else {
         println!("cargo:rustc-link-lib=z");
         println!("cargo:rustc-link-lib=m");

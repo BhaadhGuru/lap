@@ -9,6 +9,12 @@
       >
       <SortMenuButton v-model="config.settings.tagSort" kind="category" />
       <TButton
+        :icon="IconSparkles"
+        buttonSize="small"
+        tooltip="Classify Library"
+        @click="showClassifyDialog = true"
+      />
+      <TButton
         :icon="IconAdd"
         buttonSize="small"
         :tooltip="$t('msgbox.new_tag.title')"
@@ -150,6 +156,11 @@
     @ok="confirmDelete"
     @cancel="deleteTarget = null"
   />
+  <ClassifyDialog
+    v-if="showClassifyDialog"
+    :library-id="libConfig._libraryId"
+    @close="showClassifyDialog = false"
+  />
 </template>
 
 <script setup lang="ts">
@@ -192,6 +203,7 @@ import {
   IconTagAdd,
   IconRight,
   IconRename,
+  IconSparkles,
   IconTrash,
 } from "@/common/icons";
 import ContextMenu from "./ContextMenu.vue";
@@ -199,12 +211,14 @@ import TButton from "./TButton.vue";
 import MessageBox from "./MessageBox.vue";
 import TagNameInput from "./TagNameInput.vue";
 import SortMenuButton from "./SortMenuButton.vue";
+import ClassifyDialog from "./ClassifyDialog.vue";
 
 defineProps<{ titlebar: string }>();
 defineEmits(["editDataChanged"]);
 const { t } = useI18n();
 const toast = useToast();
 const uiStore = useUIStore();
+const showClassifyDialog = ref(false);
 const tagsChangeSource = crypto.randomUUID();
 const tags = ref<LibraryTag[]>([]);
 const search = ref("");

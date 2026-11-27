@@ -164,9 +164,9 @@
               @culling="(cullingFlag) => emit('setCulling', cullingFlag)"
             />
 
-            <!-- Tags -->
-            <template v-if="displayTags.length">
-              <div class="pl-4 flex items-center min-h-8 gap-1">
+            <!-- Tags & Reclassify -->
+            <template v-if="displayTags.length || props.fileInfo?.id">
+              <div class="pl-4 flex items-center justify-between min-h-8 gap-1">
                 <div class="text-[12px] text-base-content/70 flex flex-wrap gap-1 flex-1 min-w-0 cursor-pointer" @click.stop="emit('quickEditTag')">
                   <span
                     v-for="tag in displayTags"
@@ -174,6 +174,17 @@
                     class="badge badge-sm badge-outline border-base-content/5 bg-base-content/5 font-medium text-base-content/70 hover:text-base-content"
                   >{{ tag.name }}</span>
                 </div>
+                <button
+                  v-if="props.fileInfo?.id"
+                  type="button"
+                  class="btn btn-ghost btn-xs text-[10px] text-primary/80 hover:text-primary px-1.5 h-6 min-h-6 shrink-0"
+                  :disabled="reclassifying"
+                  title="Re-classify file tags"
+                  @click.stop="handleReclassify"
+                >
+                  <span v-if="reclassifying" class="loading loading-spinner loading-xs mr-0.5"></span>
+                  Re-classify
+                </button>
               </div>
             </template>
 
@@ -534,7 +545,7 @@ import { useUIStore } from '@/stores/uiStore';
 import { config, libConfig } from '@/common/config';
 import { isWebViewVideoPlaybackDisabled, getGStreamerAvailability } from '@/common/video';
 import { isOriginalUnavailable } from '@/common/availability';
-import { getTagsForFile, renameFile, editImage, getAlbum, getFileCollections, getFileInfo, getMotionPhotoVideoPath, revealPath, getFacesForFile, getPersonThumbnail, isCloudOnlyFile } from '@/common/api';
+import { getTagsForFile, renameFile, editImage, getAlbum, getFileCollections, getFileInfo, getMotionPhotoVideoPath, revealPath, getFacesForFile, getPersonThumbnail, isCloudOnlyFile, reclassifyFiles } from '@/common/api';
 import { 
   copyFilePaths,
   extractFileName, 
@@ -634,6 +645,24 @@ watch(() => [props.fileInfo?.id, props.fileInfo?.tags, libConfig._libraryId], ()
 }, { immediate: true });
 onMounted(async () => { const stop = await listen('tags-changed', refreshTags); if (tagsDisposed) stop(); else stopTags = stop; });
 onBeforeUnmount(() => { tagsDisposed = true; tagsRequest++; stopTags?.(); });
+
+const reclassifying = ref(false);
+async function handleReclassify() {
+  const id = props.fileInfo?.id;
+  if (!id || reclassifying.value) return;
+  reclassifying.value = true;
+  try {
+    await reclassifyFiles(libConfig._libraryId, [Number(id)]);
+    await refreshTags();
+    await refreshInfo();
+    toast.show('File reclassified');
+  } catch (err) {
+    console.error('Failed to reclassify file:', err);
+    toast.show('Failed to reclassify file');
+  } finally {
+    reclassifying.value = false;
+  }
+}
 
 const toast = useToast();
 

@@ -629,6 +629,10 @@ pub fn get_image_thumbnail(
         return t_jxl::get_jxl_thumbnail(file_path, thumbnail_size);
     }
 
+    if is_heic_path(file_path) || has_heif_signature(file_path) {
+        return crate::t_heif::get_heif_thumbnail(file_path, orientation, thumbnail_size);
+    }
+
     if is_ffmpeg_backed_image_path(file_path) {
         return crate::t_video::get_video_thumbnail_sync(file_path, thumbnail_size, None, None);
     }
@@ -1225,6 +1229,23 @@ pub(crate) fn is_heic_path(file_path: &str) -> bool {
     )
 }
 
+/// Sniff ISO BMFF `ftyp` header for HEIC/HEIF files that carry a mismatched extension (e.g. `.JPG`).
+pub(crate) fn has_heif_signature(file_path: &str) -> bool {
+    use std::io::Read;
+    let Ok(mut f) = std::fs::File::open(file_path) else {
+        return false;
+    };
+    let mut buf = [0u8; 12];
+    if f.read_exact(&mut buf).is_err() {
+        return false;
+    }
+    &buf[4..8] == b"ftyp"
+        && matches!(
+            &buf[8..12],
+            b"heic" | b"heix" | b"hevc" | b"hevx" | b"mif1" | b"msf1" | b"heim" | b"heis" | b"hevm" | b"hevs"
+        )
+}
+
 fn is_avif_path(file_path: &str) -> bool {
     matches!(
         t_utils::get_file_extension(file_path)
@@ -1248,6 +1269,7 @@ fn should_generate_preview_for_file(file_path: &str, file_type: i64) -> bool {
         || crate::t_libraw::is_tiff_path(file_path)
         || t_jxl::is_jxl_path(file_path)
         || is_heic_path(file_path)
+        || has_heif_signature(file_path)
         || is_ffmpeg_backed_image_path(file_path)
         || is_avif_path(file_path)
 }
@@ -1279,7 +1301,7 @@ pub(crate) async fn get_generated_preview_bytes(file_path: &str) -> Result<Optio
         };
     }
 
-    if is_heic_path(file_path) {
+    if is_heic_path(file_path) || has_heif_signature(file_path) {
         return crate::t_heif::get_heif_preview(
             file_path,
             get_image_orientation(file_path),

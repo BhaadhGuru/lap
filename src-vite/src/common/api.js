@@ -1163,6 +1163,23 @@ export function batchRenameFiles(libraryId, fileIds, options, expected) {
   return invoke('batch_rename_files', { libraryId, fileIds, options, expected });
 }
 
+// Native Classifier
+export function startClassifyLibrary(libraryId, albumId = null) {
+  return invoke('start_classify_library', { libraryId, albumId });
+}
+
+export function cancelClassify() {
+  return invoke('cancel_classify');
+}
+
+export function getClassifyStatus(libraryId) {
+  return invoke('get_classify_status', { libraryId });
+}
+
+export function reclassifyFiles(libraryId, fileIds) {
+  return invoke('reclassify_files', { libraryId, fileIds });
+}
+
 // Rename a single file.
 export function renameFile(fileId, filePath, newName) {
   return invoke('rename_file', { fileId, filePath, newName });

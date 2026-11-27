@@ -10867,6 +10867,7 @@ fn create_db_internal() -> Result<(), String> {
     // Run schema migrations after base tables are ensured.
     crate::t_migration::check_and_migrate(&conn)?;
     crate::metadata::xmp::initialize(&conn)?;
+    crate::t_classify::init_db(&conn)?;
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_afiles_content_identifier ON afiles(content_identifier)",
         [],

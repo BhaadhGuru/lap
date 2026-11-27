@@ -17,6 +17,7 @@ mod metadata;
 mod t_ai;
 mod t_ai_png;
 mod t_batch_rename;
+mod t_classify;
 mod t_cluster;
 mod t_cmds;
 mod t_common;
@@ -113,6 +114,7 @@ async fn main() {
         )))
         .manage(t_dedup::DedupState::default())
         .manage(t_similar::SimilarState::default())
+        .manage(t_classify::ClassifyState::default())
         .setup(|_app| {
             t_startup::mark(&_app.handle(), "setup-started");
             t_video::init_ffmpeg_path(&_app.handle());
@@ -442,6 +444,11 @@ async fn main() {
             t_cmds::similar_get_group,
             t_cmds::similar_set_keep,
             t_cmds::similar_has_scan,
+            // classify
+            t_cmds::start_classify_library,
+            t_cmds::cancel_classify,
+            t_cmds::get_classify_status,
+            t_cmds::reclassify_files,
             // video
             t_video::prepare_video,
             t_video::get_video_stream_url,
